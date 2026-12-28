@@ -1,0 +1,163 @@
+'use client'
+import { useState } from 'react'
+import type { SlotConfig } from '@/lib/scheduleEngine'
+
+interface MessageSet { id: string; name: string }
+
+interface Props {
+  slot: SlotConfig & { _localId: string; _errors?: string[] }
+  index: number            // display number (1-based)
+  messageSets?: MessageSet[]
+  defaultMessageSetId?: string
+  timezone: string
+  suggestion?: { inboxCount: number }
+  onUpdate: (changes: Partial<SlotConfig>) => void
+  onDuplicate: () => void
+  onDelete: () => void
+}
+
+const INTERVAL_OPTIONS = [
+  { value: 0, label: 'No interval (all at once)' },
+  { value: 1, label: '1 minute' },
+  { value: 2, label: '2 minutes' },
+  { value: 3, label: '3 minutes' },
+  { value: 5, label: '5 minutes' },
+  { value: 10, label: '10 minutes' },
+  { value: 15, label: '15 minutes' },
+  { value: 30, label: '30 minutes' },
+  { value: 60, label: '1 hour' },
+]
+
+function formatSlotSummary(slot: SlotConfig) {
+  const parts = []
+  if (slot.scheduledDate) parts.push(new Date(slot.scheduledDate + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))
+  if (slot.startTime) parts.push(slot.startTime)
+  if (slot.emailCount) parts.push(`${slot.emailCount} email${slot.emailCount !== 1 ? 's' : ''}`)
+  if (slot.intervalMinutes) parts.push(`${slot.intervalMinutes} min interval`)
+  else parts.push('no interval')
+
+  return parts.join(' · ')
+}
+
+export default function ScheduleSlotCard({ slot, index, timezone, suggestion, onUpdate, onDuplicate, onDelete }: Props) {
+  const [advanced, setAdvanced] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+
+  const hasErrors = slot._errors && slot._errors.length > 0
+
+  return (
+    <div className={`slot-card ${hasErrors ? 'slot-card-error' : ''}`}>
+      {/* Header */}
+      <div className="slot-card-header">
+        <div className="slot-card-title" onClick={() => setCollapsed(c => !c)} style={{ cursor: 'pointer' }}>
+          <span className="slot-number">Slot {index}</span>
+          {collapsed && (
+            <span className="slot-summary text-muted text-sm">
+              {formatSlotSummary(slot)}
+            </span>
+          )}
+        </div>
+        <div className="slot-card-actions">
+          <button className="mode-pill" onClick={() => setAdvanced(a => !a)} title="Toggle advanced options">
+            {advanced ? 'Basic' : 'Advanced'}
+          </button>
+          <button className="btn btn-ghost btn-sm" onClick={onDuplicate} title="Duplicate this slot">⧉ Duplicate</button>
+          <button className="btn btn-ghost btn-sm slot-delete" onClick={onDelete} title="Delete this slot">✕</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setCollapsed(c => !c)} title={collapsed ? 'Expand' : 'Collapse'}>
+            {collapsed ? '▼' : '▲'}
+          </button>
+        </div>
+      </div>
+
+      {/* Errors */}
+      {hasErrors && !collapsed && (
+        <div className="slot-errors">
+          {slot._errors!.map((e, i) => <div key={i} className="slot-error-item">⚠ {e}</div>)}
+        </div>
+      )}
+
+      {/* Body */}
+      {!collapsed && (
+        <div className="slot-card-body">
+          {/* Row 1: Date / Time / Emails / Interval */}
+          <div className="slot-fields">
+            <div className="form-group">
+              <label className="form-label">Date *</label>
+              <input
+                className={`form-input${hasErrors && !slot.scheduledDate ? ' input-error' : ''}`}
+                type="date"
+                value={slot.scheduledDate}
+                min={new Date().toISOString().split('T')[0]}
+                onChange={e => onUpdate({ scheduledDate: e.target.value })}
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Start Time *</label>
+              <input
+                className={`form-input${hasErrors && !slot.startTime ? ' input-error' : ''}`}
+                type="time"
+                value={slot.startTime}
+                onChange={e => onUpdate({ startTime: e.target.value })}
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Emails *</label>
+              <input
+                className="form-input"
+                type="number"
+                min={1}
+                max={999}
+                value={slot.emailCount}
+                onChange={e => onUpdate({ emailCount: Math.max(1, Number(e.target.value)) })}
+              />
+              {suggestion && (
+                <p className="text-muted text-sm" style={{ marginTop: 4, fontSize: 11 }}>
+                  {suggestion.inboxCount > 0
+                    ? <>{suggestion.inboxCount} inbox{suggestion.inboxCount !== 1 ? 'es' : ''} × {slot.emailCount} = <strong>{suggestion.inboxCount * slot.emailCount}</strong>/day</>
+                    : '⚠ Select senders to see daily total'}
+                </p>
+              )}
+            </div>
+            <div className="form-group">
+              <label className="form-label">
+                Interval
+                <span className="tooltip-trigger" title="Controls the spacing between jobs created for this schedule slot."> ⓘ</span>
+              </label>
+              <select
+                className="form-select"
+                value={slot.intervalMinutes}
+                onChange={e => onUpdate({ intervalMinutes: Number(e.target.value) })}
+              >
+                {INTERVAL_OPTIONS.map(o => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              <p className="text-muted text-sm" style={{ marginTop: 4 }}>
+                {slot.intervalMinutes === 0
+                  ? 'Schedule together at start time'
+                  : `One email every ${slot.intervalMinutes} min`}
+              </p>
+            </div>
+          </div>
+
+          {/* Row 2: Advanced options */}
+          {advanced && (
+            <div className="slot-advanced">
+              <div className="slot-advanced-divider">
+                <span>Advanced Options</span>
+              </div>
+              <div className="slot-fields">
+                <div className="form-group" style={{ gridColumn: 'span 4' }}>
+                  <label className="form-label">Timezone</label>
+                  <div className="text-muted text-sm" style={{ paddingTop: 4 }}>
+                    {timezone} <span className="text-muted">(inherited from schedule row · content is assigned per inbox)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
