@@ -1,6 +1,7 @@
 import cron from 'node-cron'
 import { PrismaClient } from '@prisma/client'
 import { runSendQueue } from '../lib/sendQueue'
+import { runDailyReport } from '../lib/dailyReport'
 
 /**
  * Worker scheduler — runs as a long-lived background process.
@@ -41,7 +42,11 @@ setInterval(async () => {
 log('🚀 Scheduler worker started — polling every 30 seconds')
 cron.schedule('*/30 * * * * *', async () => {
   try {
-    const result = await runSendQueue(prisma, { updateLastCronAt: false })
+    const [result, report] = await Promise.all([
+      runSendQueue(prisma, { updateLastCronAt: false }),
+      runDailyReport(prisma),
+    ])
+    if (report === 'sent' || report === 'failed') log(`Daily report: ${report}`)
     if (result.skipped) {
       log(result.reason || 'Scheduler is paused — skipping run')
     } else if ((result.processed ?? 0) > 0) {

@@ -210,3 +210,17 @@ model AppSettings {
   lastCronAt      DateTime? // updated every time cron runs — null = never ran
   updatedAt       DateTime  @updatedAt
 }
+
+/// Daily result email (lib/dailyReport.ts). Kept apart from AppSettings so a problem
+/// here can never break the send queue, which reads AppSettings on every run.
+model ReportSettings {
+  id             String    @id @default("singleton")
+  enabled        Boolean   @default(false)
+  recipients     String    @default("") // comma-separated email addresses
+  senderInboxId  String?
+  sendTime       String    @default("09:00") // HH:MM in AppSettings.timezone
+  lastReportDate String?   // YYYY-MM-DD of the last day reported
+  lastAttemptAt  DateTime?
+  lastError      String?
+  updatedAt      DateTime  @updatedAt
+}

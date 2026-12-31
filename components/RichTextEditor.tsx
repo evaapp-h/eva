@@ -80,10 +80,6 @@ export default function RichTextEditor({
     execCmd('fontName', e.target.value)
   }, [execCmd])
 
-  const handleColor = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    execCmd('foreColor', e.target.value)
-  }, [execCmd])
-
   const handleLink = useCallback(() => {
     const url = prompt('Enter URL:', 'https://')
     if (url) execCmd('createLink', url)
@@ -145,14 +141,6 @@ export default function RichTextEditor({
         <button type="button" title="Insert Link" className="rte-btn" onMouseDown={e => { e.preventDefault(); handleLink() }}>
           🔗
         </button>
-
-        <span className="rte-sep" />
-
-        {/* Text color */}
-        <label className="rte-color-label" title="Text Color">
-          A
-          <input type="color" defaultValue="#000000" onChange={handleColor} className="rte-color-input" />
-        </label>
       </div>
 
       {/* ── Editor area ── */}

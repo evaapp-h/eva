@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
 import { useToast } from '@/components/ToastProvider'
+import DailyReportCard from '@/components/settings/DailyReportCard'
 
 interface Settings {
   id: string
@@ -377,6 +378,8 @@ export default function SettingsPage() {
             {saving ? 'Saving...' : 'Save Settings'}
           </button>
         </div>
+
+        <DailyReportCard />
 
         {/* Cron setup guide */}
         <div className="card">

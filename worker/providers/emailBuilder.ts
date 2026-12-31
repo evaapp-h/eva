@@ -7,6 +7,15 @@
  * The BASE_URL must be publicly accessible for tracking to work.
  * For local dev: use ngrok or similar to expose localhost.
  */
+export function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 function isHtml(str: string): boolean {
   return /<[a-z][\s\S]*>/i.test(str)
 }
@@ -80,6 +89,7 @@ export function buildRawGmailMessage(params: {
   subject: string
   htmlBody: string
   plainText?: string
+  attachment?: { filename: string; contentType: string; content: string }
 }): string {
   const boundary = `boundary_${Date.now()}`
 
@@ -90,13 +100,20 @@ export function buildRawGmailMessage(params: {
   const plainText = params.plainText ?? params.htmlBody.replace(/<[^>]+>/g, '')
   const plainTextB64 = Buffer.from(plainText, 'utf-8').toString('base64')
 
+  const alternative = `Content-Type: multipart/alternative; boundary="${boundary}"`
+  const mixed = `mixed_${boundary}`
+  const { attachment } = params
+
   const raw = [
     `From: ${params.from}`,
     `To: ${params.to}`,
     `Reply-To: ${params.replyTo}`,
     `Subject: ${params.subject}`,
     `MIME-Version: 1.0`,
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    // With an attachment, the text/HTML pair is nested inside multipart/mixed
+    ...(attachment
+      ? [`Content-Type: multipart/mixed; boundary="${mixed}"`, ``, `--${mixed}`, alternative]
+      : [alternative]),
     ``,
     // Plain-text part (must come first in multipart/alternative)
     `--${boundary}`,
@@ -113,6 +130,19 @@ export function buildRawGmailMessage(params: {
     htmlBodyB64,
     ``,
     `--${boundary}--`,
+    ...(attachment
+      ? [
+          ``,
+          `--${mixed}`,
+          `Content-Type: ${attachment.contentType}; charset=UTF-8`,
+          `Content-Disposition: attachment; filename="${attachment.filename}"`,
+          `Content-Transfer-Encoding: base64`,
+          ``,
+          Buffer.from(attachment.content, 'utf-8').toString('base64').replace(/(.{76})/g, '$1\r\n'),
+          ``,
+          `--${mixed}--`,
+        ]
+      : []),
   ].join('\r\n')
 
   return Buffer.from(raw)

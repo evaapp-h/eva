@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { runSendQueue } from '@/lib/sendQueue'
+import { runDailyReport } from '@/lib/dailyReport'
 
 function isAuthorized(req: Request): boolean {
   const authHeader = req.headers.get('authorization')
@@ -21,9 +22,13 @@ async function handleCron(req: Request, method: 'GET' | 'POST') {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   try {
-    const result = await runSendQueue(prisma, { updateLastCronAt: true })
-    console.log(`[CRON ${method}]`, JSON.stringify(result))
-    return NextResponse.json({ ...result, serverTime: now.toISOString() })
+    // Alongside the queue, so neither delays the other; runDailyReport never throws
+    const [result, report] = await Promise.all([
+      runSendQueue(prisma, { updateLastCronAt: true }),
+      runDailyReport(prisma),
+    ])
+    console.log(`[CRON ${method}]`, JSON.stringify({ ...result, report }))
+    return NextResponse.json({ ...result, report, serverTime: now.toISOString() })
   } catch (e) {
     console.error('[CRON] Unhandled error:', e)
     return NextResponse.json({ error: String(e) }, { status: 500 })
